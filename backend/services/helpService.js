@@ -6,6 +6,8 @@ const { BadRequestError } = require("../utils/errors");
 const zenTools = require("./zenTools");
 const { getDeclarationsForRole, executeZenTool, buildVercelToolsForRole } = require("./zenToolDefinitions");
 
+const CHATGPT_MODEL = process.env.CHATGPT_MODEL?.trim() || 'gpt-6-luna';
+
 let model = null;
 
 let openaiOAuthModulesPromise = null;
@@ -226,7 +228,7 @@ exports.generateCodingQuestion = async ({ prompt } = {}, requestHeaders = {}) =>
     try {
         const provider = createOpenAIOAuth(auth);
         const result = await generateText({
-            model: provider('gpt-5.4-mini'),
+            model: provider(CHATGPT_MODEL),
             prompt: `${CODING_QUESTION_GENERATION_PROMPT}\n\nUser request: ${prompt}`,
             abortSignal: controller.signal,
         });
@@ -266,7 +268,7 @@ exports.askCodeDebugger = async ({ question } = {}, requestHeaders = {}) => {
     try {
         const provider = createOpenAIOAuth(auth);
         const result = await generateText({
-            model: provider('gpt-5.4-mini'),
+            model: provider(CHATGPT_MODEL),
             prompt: question,
             abortSignal: controller.signal,
         });
@@ -315,7 +317,7 @@ exports.askAIWithChatGPT = async (prisma, cache, user, { question, username } = 
     try {
         const provider = createOpenAIOAuth(auth);
         const result = await generateText({
-            model: provider('gpt-5.4-mini'),
+            model: provider(CHATGPT_MODEL),
             prompt: buildChatGPTSystemPrompt(identity.text, !!tools, ment) + question,
             tools,
             stopWhen: tools ? stepCountIs(4) : undefined,
