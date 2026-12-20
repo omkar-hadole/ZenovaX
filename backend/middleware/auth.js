@@ -1,3 +1,4 @@
+const { clearSessionCookies } = require("../utils/sessionCookies");
 const { jwtVerify } = require("jose");
 const config = require("../config");
 const { hashToken } = require("../utils/validation");
@@ -31,10 +32,7 @@ async function auth(req, res, next) {
       req.hasActiveSession = Boolean(session && !session.revoked &&
         session.userId === req.user.id && session.expiresAt > new Date());
       if (session?.revoked) {
-        const isProd = config.nodeEnv === 'production';
-        res.clearCookie("token", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("refreshToken", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("csrfToken", { httpOnly: false, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+        clearSessionCookies(req, res);
         return res.status(401).json({ error: "Session revoked" });
       }
     }

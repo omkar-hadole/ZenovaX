@@ -1,6 +1,6 @@
 const profileService = require("../services/profileService");
 const authService = require("../services/authService");
-const config = require("../config");
+const { setSessionCookie, clearSessionCookies } = require("../utils/sessionCookies");
 
 exports.completeProfile = async (req, res, next) => {
     try {
@@ -18,19 +18,8 @@ exports.completeProfile = async (req, res, next) => {
                 false,
                 req.headers['user-agent'] || null
             );
-            const isProd = config.nodeEnv === 'production';
-            res.cookie('token', accessToken, {
-                httpOnly: true,
-                secure: isProd || Boolean(req.socket.encrypted),
-                sameSite: isProd ? 'None' : 'Lax',
-                maxAge: 15 * 60 * 1000
-            });
-            res.cookie('refreshToken', refreshToken, {
-                httpOnly: true,
-                secure: isProd || Boolean(req.socket.encrypted),
-                sameSite: isProd ? 'None' : 'Lax',
-                maxAge: 7 * 24 * 60 * 60 * 1000
-            });
+            setSessionCookie(req, res, 'token', accessToken, 15 * 60 * 1000);
+            setSessionCookie(req, res, 'refreshToken', refreshToken, 7 * 24 * 60 * 60 * 1000);
         }
 
         return res.json({
@@ -85,10 +74,7 @@ exports.deactivateAccount = async (req, res, next) => {
     try {
         await profileService.deactivateAccount(req.prisma, req.user.id, req.body.password);
 
-        const isProd = config.nodeEnv === 'production';
-        res.clearCookie("token", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("refreshToken", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("csrfToken", { httpOnly: false, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+        clearSessionCookies(req, res);
 
         return res.status(200).json({ message: "Account deactivated successfully." });
     } catch (error) {

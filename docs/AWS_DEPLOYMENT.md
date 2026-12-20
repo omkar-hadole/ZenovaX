@@ -100,8 +100,10 @@ Once you know the Amplify URL (e.g. `https://main.d1234abcd.amplifyapp.com`):
    ```
    (or edit the value in `samconfig.toml` and run `sam deploy`).
 
-Cookies already use `SameSite=None; Secure` in production, so cross-domain auth
-between the Amplify frontend and the API Gateway backend works over HTTPS.
+Production session cookies use `SameSite=None; Secure; Partitioned` for the
+cross-site API Gateway requests. Test login, reload and logout in Chrome
+Incognito with third-party cookies blocked. Use the same frontend site
+throughout the session since each top-level site gets its own cookie partition.
 
 ---
 

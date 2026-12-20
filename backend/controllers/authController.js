@@ -1,7 +1,7 @@
 const authService = require("../services/authService");
 const { ForbiddenError } = require("../utils/errors");
 const crypto = require("crypto");
-const config = require("../config");
+const { setSessionCookie, clearSessionCookies } = require("../utils/sessionCookies");
 const { hashToken } = require("../utils/validation");
 
 exports.register = async (req, res, next) => {
@@ -26,31 +26,15 @@ exports.login = async (req, res, next) => {
 
         const csrfToken = crypto.randomBytes(32).toString('hex');
 
-        const isProd = config.nodeEnv === 'production';
         const refreshTokenMaxAge = rememberMe
             ? 30 * 24 * 60 * 60 * 1000
             : 7 * 24 * 60 * 60 * 1000;
 
-        res.cookie('token', accessToken, {
-            httpOnly: true,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? 'None' : 'Lax',
-            maxAge: 15 * 60 * 1000
-        });
+        setSessionCookie(req, res, 'token', accessToken, 15 * 60 * 1000);
 
-        res.cookie('refreshToken', refreshToken, {
-            httpOnly: true,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? 'None' : 'Lax',
-            maxAge: refreshTokenMaxAge
-        });
+        setSessionCookie(req, res, 'refreshToken', refreshToken, refreshTokenMaxAge);
 
-        res.cookie('csrfToken', csrfToken, {
-            httpOnly: false,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? 'None' : 'Lax',
-            maxAge: refreshTokenMaxAge
-        });
+        setSessionCookie(req, res, 'csrfToken', csrfToken, refreshTokenMaxAge);
 
         return res.status(200).json({ user, csrfToken });
     } catch (error) {
@@ -91,22 +75,7 @@ exports.logout = async (req, res, next) => {
             });
         }
 
-        const isProd = config.nodeEnv === 'production';
-        res.clearCookie("token", {
-            httpOnly: true,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? "None" : "Lax"
-        });
-        res.clearCookie("refreshToken", {
-            httpOnly: true,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? "None" : "Lax"
-        });
-        res.clearCookie("csrfToken", {
-            httpOnly: false,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? "None" : "Lax"
-        });
+        clearSessionCookies(req, res);
         return res.status(200).json({ message: "Logged out successfully" });
     } catch (error) {
         next(error);
@@ -118,13 +87,7 @@ exports.getCsrfToken = async (req, res, next) => {
         let csrfToken = req.cookies ? req.cookies.csrfToken : null;
         if (!csrfToken) {
             csrfToken = crypto.randomBytes(32).toString('hex');
-            const isProd = config.nodeEnv === 'production';
-            res.cookie('csrfToken', csrfToken, {
-                httpOnly: false,
-                secure: isProd || Boolean(req.socket.encrypted),
-                sameSite: isProd ? 'None' : 'Lax',
-                maxAge: 7 * 24 * 60 * 60 * 1000
-            });
+            setSessionCookie(req, res, 'csrfToken', csrfToken, 7 * 24 * 60 * 60 * 1000);
         }
         return res.status(200).json({ csrfToken });
     } catch (error) {
@@ -145,17 +108,7 @@ exports.refresh = async (req, res, next) => {
         });
 
         if (!dbToken || dbToken.revoked || dbToken.expiresAt < new Date()) {
-            const isProd = config.nodeEnv === 'production';
-            res.clearCookie("refreshToken", {
-                httpOnly: true,
-                secure: isProd || Boolean(req.socket.encrypted),
-                sameSite: isProd ? "None" : "Lax"
-            });
-            res.clearCookie("token", {
-                httpOnly: true,
-                secure: isProd || Boolean(req.socket.encrypted),
-                sameSite: isProd ? "None" : "Lax"
-            });
+            clearSessionCookies(req, res);
             return res.status(401).json({ error: "Invalid or expired refresh token" });
         }
 
@@ -174,32 +127,16 @@ exports.refresh = async (req, res, next) => {
             req.headers['user-agent'] || null
         );
 
-        const isProd = config.nodeEnv === 'production';
         const refreshTokenMaxAge = isRememberMe
             ? 30 * 24 * 60 * 60 * 1000
             : 7 * 24 * 60 * 60 * 1000;
 
-        res.cookie('token', accessToken, {
-            httpOnly: true,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? 'None' : 'Lax',
-            maxAge: 15 * 60 * 1000
-        });
+        setSessionCookie(req, res, 'token', accessToken, 15 * 60 * 1000);
 
-        res.cookie('refreshToken', newRefreshToken, {
-            httpOnly: true,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? 'None' : 'Lax',
-            maxAge: refreshTokenMaxAge
-        });
+        setSessionCookie(req, res, 'refreshToken', newRefreshToken, refreshTokenMaxAge);
 
         const existingCsrf = req.cookies?.csrfToken || crypto.randomBytes(32).toString('hex');
-        res.cookie('csrfToken', existingCsrf, {
-            httpOnly: false,
-            secure: isProd || Boolean(req.socket.encrypted),
-            sameSite: isProd ? 'None' : 'Lax',
-            maxAge: refreshTokenMaxAge
-        });
+        setSessionCookie(req, res, 'csrfToken', existingCsrf, refreshTokenMaxAge);
 
         return res.status(200).json({ success: true, csrfToken: existingCsrf });
     } catch (error) {
@@ -256,10 +193,7 @@ exports.revokeSession = async (req, res, next) => {
         }
 
         if (currentToken && tokenRecord.token === hashToken(currentToken)) {
-            const isProd = config.nodeEnv === 'production';
-            res.clearCookie("token", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
-            res.clearCookie("refreshToken", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
-            res.clearCookie("csrfToken", { httpOnly: false, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+            clearSessionCookies(req, res);
             return res.status(200).json({ message: "Session revoked", currentSessionRevoked: true });
         }
 
