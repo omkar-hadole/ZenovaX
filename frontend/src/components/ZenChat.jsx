@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkMath from 'remark-math';
@@ -8,21 +7,18 @@ import 'katex/dist/katex.min.css';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Send, Sparkles, Link2, CheckCircle2, LogOut, Copy, Check, MessageSquarePlus, ExternalLink } from 'lucide-react';
-import { useSignInWithChatGPT, openaiAuthHeaders } from '@openai-oauth/react';
+import { useChatGPT, chatGPTHeaders } from '../context/LocalChatGPT';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { getCsrfToken } from '../utils/api';
+import { apiCall } from '../utils/api';
 
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, "").replace(/\/api$/, "");
-const API_ENDPOINT = `${BASE_URL}/api/help/ask-ai`;
-const CHATGPT_ENDPOINT = `${BASE_URL}/api/help/ask-ai-chatgpt`;
 const BRAND_COLOR = '#7A79E6';
 const PROVIDER_STORAGE_KEY = 'zen-ai-provider';
-const CHAT_STORAGE_KEY = 'zen-chat-history';
 
-const loadStoredChat = () => {
+
+const loadStoredChat = (key) => {
     try {
-        const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
+        const raw = sessionStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -372,7 +368,9 @@ const AnimatedOrb = React.memo(({ isTyping, isThinking, isDark }) => {
 });
 
 export default function ZenChat({ fallbackName = 'Creator' }) {
-    const [chat, setChat] = useState(loadStoredChat);
+    const { user } = useAuth();
+    const chatStorageKey = 'zen-chat-history:' + user.id;
+    const [chat, setChat] = useState(() => loadStoredChat(chatStorageKey));
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [isTyping, setIsTyping] = useState(false);
@@ -380,7 +378,6 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
     const [showQuotaSuggestion, setShowQuotaSuggestion] = useState(false);
     const [thinkingSeconds, setThinkingSeconds] = useState(0);
     const [copiedIndex, setCopiedIndex] = useState(null);
-    const { user } = useAuth();
     const { theme } = useTheme();
     const isDark = theme === 'dark';
     const bottomRef = useRef(null);
@@ -396,7 +393,7 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
         isSignedIn: chatGptConnected,
         login: connectChatGPT,
         logout: disconnectChatGPT,
-    } = useSignInWithChatGPT({
+    } = useChatGPT({
         onSuccess: () => {
             setProvider('chatgpt');
             setShowQuotaSuggestion(false);
@@ -413,12 +410,12 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
     }, [chat.length, loading]);
 
     useEffect(() => {
-        sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chat));
-    }, [chat]);
+        sessionStorage.setItem(chatStorageKey, JSON.stringify(chat));
+    }, [chat, chatStorageKey]);
 
     const handleNewChat = () => {
         setChat([]);
-        sessionStorage.removeItem(CHAT_STORAGE_KEY);
+        sessionStorage.removeItem(chatStorageKey);
         setShowQuotaSuggestion(false);
         setInput('');
     };
@@ -462,20 +459,14 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
         const username = user?.name || user?.firstName || fallbackName;
         const useChatGPT = provider === 'chatgpt' && chatGptConnected;
 
-        const csrfToken = getCsrfToken();
-        const csrfHeaders = csrfToken ? { 'X-CSRF-Token': csrfToken } : {};
 
         try {
-            const { data } = useChatGPT
-                ? await axios.post(CHATGPT_ENDPOINT, { question: q, username }, {
-                    withCredentials: true,
-                    headers: { ...(await openaiAuthHeaders()), ...csrfHeaders }
-                })
-                : await axios.post(API_ENDPOINT, { question: q, username }, {
-                    withCredentials: true,
-                    headers: csrfHeaders
+            const endpoint = useChatGPT ? '/help/ask-ai-chatgpt' : '/help/ask-ai';
+            const data = await apiCall(endpoint, {
+                method: 'POST',
+                body: { question: q, username },
+                headers: useChatGPT ? await chatGPTHeaders() : {},
                 });
-
             setChat(prev => [...prev, { role: 'assistant', text: data.answer }]);
             if (data.suggestChatGPT && !chatGptConnected) {
                 setShowQuotaSuggestion(true);

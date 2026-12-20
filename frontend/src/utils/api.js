@@ -10,13 +10,35 @@ export const getCsrfToken = () => {
   return _csrfToken;
 };
 
-let isRefreshing = false;
-let failedQueue = [];
+let refreshInFlight = null;
+let sessionVersion = 0;
 
-const processQueue = (error) => {
-  failedQueue.forEach(({ reject }) => reject(error));
-  failedQueue = [];
-};
+async function refreshSession() {
+  try {
+    const response = await fetch(`${API_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(_csrfToken && { 'X-CSRF-Token': _csrfToken }),
+      },
+      credentials: 'include',
+    });
+    if (!response.ok) throw new Error('Session expired');
+    const data = await response.json();
+    if (data.csrfToken) _csrfToken = data.csrfToken;
+    sessionVersion++;
+  } catch (error) {
+    if (authFailureHandler) {
+      authFailureHandler();
+    } else {
+      localStorage.removeItem('user');
+      window.location.href = '/auth';
+    }
+    throw error;
+  } finally {
+    refreshInFlight = null;
+  }
+}
 
 export const login = async (email, password, rememberMe = false) => {
   const response = await fetch(`${API_URL}/auth/login`, {
@@ -119,98 +141,24 @@ export const apiCall = async (endpoint, methodOrOptions = {}, bodyData = null) =
     body = JSON.stringify(body);
   }
 
-  let response = await fetch(`${API_URL}${endpoint}`, {
+  const sentVersion = sessionVersion;
+  const send = () => fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers,
     body,
     credentials: 'include',
   });
-
-  // Intercept 401 and attempt token refresh with mutex
+  let response = await send();
   if (response.status === 401 && endpoint !== '/auth/refresh') {
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      }).then(() => {
-        // After refresh succeeds, retry original request
-        return fetch(`${API_URL}${endpoint}`, {
-          ...options,
-          headers,
-          body,
-          credentials: 'include',
-        }).then(retryResponse => {
-          if (!retryResponse.ok) {
-            return retryResponse.json().then(errData => {
-              throw new Error(errData.error || 'Request failed');
-            });
-          }
-          return retryResponse.json();
-        });
-      });
+    // A request sent before another refresh can receive its 401 after that refresh finishes.
+    if (sentVersion === sessionVersion) {
+      refreshInFlight ??= refreshSession();
+      await refreshInFlight;
     }
-
-    isRefreshing = true;
-    let handledFailure = false;
-
-    try {
-      const refreshResponse = await fetch(`${API_URL}/auth/refresh`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(_csrfToken && { 'X-CSRF-Token': _csrfToken })
-        },
-        credentials: 'include',
-      });
-
-      if (refreshResponse.ok) {
-        const refreshData = await refreshResponse.json().catch(() => ({}));
-        if (refreshData.csrfToken) {
-          _csrfToken = refreshData.csrfToken;
-        }
-
-        processQueue(null);
-
-        // Retry the original request once with potentially updated CSRF
-        const retryHeaders = { ...headers };
-        if (_csrfToken && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
-          retryHeaders['X-CSRF-Token'] = _csrfToken;
-        }
-
-        response = await fetch(`${API_URL}${endpoint}`, {
-          ...options,
-          headers: retryHeaders,
-          body,
-          credentials: 'include',
-        });
-      } else {
-        handledFailure = true;
-        // Clear stale refresh cookie on failure
-        document.cookie = 'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-        document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-
-        const error = new Error('Session expired');
-        processQueue(error);
-
-        if (authFailureHandler) {
-          authFailureHandler();
-        } else {
-          localStorage.removeItem('user');
-          window.location.href = '/auth';
-        }
-        throw error;
-      }
-    } catch (err) {
-      if (handledFailure) throw err;
-      if (authFailureHandler) {
-        authFailureHandler();
-      } else {
-        localStorage.removeItem('user');
-        window.location.href = '/auth';
-      }
-      throw err;
-    } finally {
-      isRefreshing = false;
+    if (_csrfToken && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+      headers['X-CSRF-Token'] = _csrfToken;
     }
+    response = await send();
   }
 
   const data = await response.json();

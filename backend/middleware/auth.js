@@ -24,15 +24,17 @@ async function auth(req, res, next) {
     // Real-time session revocation check
     const refreshTokenCookie = req.cookies ? req.cookies.refreshToken : null;
     if (refreshTokenCookie && req.prisma) {
-      const revoked = await req.prisma.refreshToken.findUnique({
+      const session = await req.prisma.refreshToken.findUnique({
         where: { token: hashToken(refreshTokenCookie) },
-        select: { revoked: true }
+        select: { revoked: true, userId: true, expiresAt: true }
       });
-      if (revoked && revoked.revoked) {
+      req.hasActiveSession = Boolean(session && !session.revoked &&
+        session.userId === req.user.id && session.expiresAt > new Date());
+      if (session?.revoked) {
         const isProd = config.nodeEnv === 'production';
-        res.clearCookie("token", { httpOnly: true, secure: isProd, sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("refreshToken", { httpOnly: true, secure: isProd, sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("csrfToken", { httpOnly: false, secure: isProd, sameSite: isProd ? "None" : "Lax" });
+        res.clearCookie("token", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+        res.clearCookie("refreshToken", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+        res.clearCookie("csrfToken", { httpOnly: false, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
         return res.status(401).json({ error: "Session revoked" });
       }
     }

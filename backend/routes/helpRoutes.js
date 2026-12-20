@@ -8,6 +8,12 @@ const { aiLimiter } = require("../middleware/rateLimiter");
 // require a logged-in, profile-complete user.
 router.use(protect, requireProfileComplete);
 
+// Only the local cross-device launcher supplies this router.
+router.use((req, res, next) => {
+    const localChatGPT = req.app.locals.localChatGPT;
+    return localChatGPT ? localChatGPT(req, res, next) : next();
+});
+
 // Gemini calls are slow and cost money — a per-user quota on top of the
 // general per-IP limiter so a single account can't rack up unbounded AI spend.
 router.use(aiLimiter);

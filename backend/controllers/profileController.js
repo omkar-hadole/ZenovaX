@@ -21,13 +21,13 @@ exports.completeProfile = async (req, res, next) => {
             const isProd = config.nodeEnv === 'production';
             res.cookie('token', accessToken, {
                 httpOnly: true,
-                secure: isProd,
+                secure: isProd || Boolean(req.socket.encrypted),
                 sameSite: isProd ? 'None' : 'Lax',
                 maxAge: 15 * 60 * 1000
             });
             res.cookie('refreshToken', refreshToken, {
                 httpOnly: true,
-                secure: isProd,
+                secure: isProd || Boolean(req.socket.encrypted),
                 sameSite: isProd ? 'None' : 'Lax',
                 maxAge: 7 * 24 * 60 * 60 * 1000
             });
@@ -86,9 +86,9 @@ exports.deactivateAccount = async (req, res, next) => {
         await profileService.deactivateAccount(req.prisma, req.user.id, req.body.password);
 
         const isProd = config.nodeEnv === 'production';
-        res.clearCookie("token", { httpOnly: true, secure: isProd, sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("refreshToken", { httpOnly: true, secure: isProd, sameSite: isProd ? "None" : "Lax" });
-        res.clearCookie("csrfToken", { httpOnly: false, secure: isProd, sameSite: isProd ? "None" : "Lax" });
+        res.clearCookie("token", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+        res.clearCookie("refreshToken", { httpOnly: true, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
+        res.clearCookie("csrfToken", { httpOnly: false, secure: isProd || Boolean(req.socket.encrypted), sameSite: isProd ? "None" : "Lax" });
 
         return res.status(200).json({ message: "Account deactivated successfully." });
     } catch (error) {

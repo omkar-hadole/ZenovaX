@@ -6,6 +6,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
+    process.env.VITE_LOCAL_CHATGPT === 'true' && {
+      name: 'omit-local-analytics',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: html => html.replace(/<!-- analytics-start -->[\s\S]*?<!-- analytics-end -->/, ''),
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

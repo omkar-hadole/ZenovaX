@@ -1,5 +1,4 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkMath from 'remark-math';
@@ -25,17 +24,15 @@ import {
     Link2,
     GripVertical
 } from 'lucide-react';
-import { useSignInWithChatGPT, openaiAuthHeaders } from '@openai-oauth/react';
-import { getCsrfToken } from '../utils/api';
+import { useChatGPT, chatGPTHeaders } from '../context/LocalChatGPT';
+import { apiCall } from '../utils/api';
 
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, '').replace(/\/api$/, '');
 // Deliberately requires the user's own connected ChatGPT account — never
 // falls back to ZenovaX's shared Gemini key. Debugging prompts embed the
 // full question + test cases + the user's live code, a much heavier payload
 // than a typical help question, so this keeps that cost off the shared free
 // quota entirely (see helpService.js#askCodeDebugger for the server-side
 // enforcement of the same rule).
-const API_ENDPOINT = `${BASE_URL}/api/help/ask-code-debugger`;
 
 const CodeBlock = React.memo(({ language, value }) => {
     const [copied, setCopied] = useState(false);
@@ -235,7 +232,7 @@ export default function CodeDebuggerPanel({ question, code, language, isOpen, on
         installUrl: chatGptInstallUrl,
         isSignedIn: chatGptConnected,
         login: connectChatGPT,
-    } = useSignInWithChatGPT();
+    } = useChatGPT();
     const needsChatGptExtension = chatGptStatus === 'needs-extension';
 
     // Auto-focus the input the moment the panel opens (once unlocked), so
@@ -338,13 +335,11 @@ User's request: ${userQuestion}`;
         scrollToBottom();
 
         try {
-            const csrfToken = getCsrfToken();
-            const csrfHeaders = csrfToken ? { 'X-CSRF-Token': csrfToken } : {};
-            const { data } = await axios.post(
-                API_ENDPOINT,
-                { question: buildContextPrompt(text) },
-                { withCredentials: true, headers: { ...(await openaiAuthHeaders()), ...csrfHeaders } }
-            );
+            const data = await apiCall('/help/ask-code-debugger', {
+                method: 'POST',
+                body: { question: buildContextPrompt(text) },
+                headers: await chatGPTHeaders(),
+            });
             setMessages(prev => [...prev, { role: 'ai', text: data.answer }]);
         } catch (err) {
             setMessages(prev => [...prev, {

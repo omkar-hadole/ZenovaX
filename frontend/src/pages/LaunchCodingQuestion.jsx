@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
-import { useSignInWithChatGPT, openaiAuthHeaders } from '@openai-oauth/react';
+import { useChatGPT, chatGPTHeaders } from '../context/LocalChatGPT';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkMath from 'remark-math';
@@ -156,7 +156,7 @@ export default function LaunchCodingQuestion({ setActiveTab, mySessions }) {
     installUrl: chatGptInstallUrl,
     isSignedIn: chatGptConnected,
     login: connectChatGPT,
-  } = useSignInWithChatGPT({
+  } = useChatGPT({
     onSuccess: () => {
       setAiPrompt('');
       setToast({ message: 'ChatGPT connected! You can now generate questions with Zen.', type: 'success' });
@@ -450,7 +450,7 @@ export default function LaunchCodingQuestion({ setActiveTab, mySessions }) {
     try {
       const data = await apiCall('/help/generate-question', {
         method: 'POST',
-        headers: await openaiAuthHeaders(),
+        headers: await chatGPTHeaders(),
         body: { prompt: aiPrompt },
       });
       if (data.error) {

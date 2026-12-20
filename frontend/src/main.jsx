@@ -1,3 +1,4 @@
+import { ChatGPTProvider } from './context/LocalChatGPT.jsx';
 import * as Sentry from '@sentry/react';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -44,7 +45,7 @@ createRoot(document.getElementById('root')).render(
     <ThemeProvider>
       <Sentry.ErrorBoundary fallback={<RootErrorFallback />}>
         <AuthProvider>
-          <App />
+          <ChatGPTProvider><App /></ChatGPTProvider>
         </AuthProvider>
       </Sentry.ErrorBoundary>
     </ThemeProvider>

@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { useSignInWithChatGPT, openaiAuthHeaders } from '@openai-oauth/react';
+import { useChatGPT, chatGPTHeaders } from '../context/LocalChatGPT';
 import {
     Sparkles,
     X,
@@ -28,14 +27,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { getCsrfToken } from '../utils/api';
+import { apiCall } from '../utils/api';
 
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, "").replace(/\/api$/, "");
-const API_ENDPOINT = `${BASE_URL}/api/help/ask-ai`;
-const CHATGPT_ENDPOINT = `${BASE_URL}/api/help/ask-ai-chatgpt`;
 const PROVIDER_STORAGE_KEY = 'zen-ai-provider';
-const COMMAND_BAR_STORAGE_KEY = 'command-bar-state';
-const CHAT_STORAGE_KEY = 'zen-chat-history';
 
 const LEARNER_QUICK_ACTIONS = [
     { id: 'next-session',  icon: Calendar,     label: 'When is my next session?',                  prompt: 'When is my next session?' },
@@ -150,6 +144,8 @@ export default function CommandBar() {
     const navigate  = useNavigate();
     const location  = useLocation();
     const { user }  = useAuth();
+    const commandStorageKey = 'command-bar-state:' + user?.id;
+    const chatStorageKey = 'zen-chat-history:' + user?.id;
     const mentor = isMentor(user?.role);
     const zenPath = mentor ? '/mentor/zen' : '/zen';
 
@@ -168,7 +164,7 @@ export default function CommandBar() {
         installUrl: chatGptInstallUrl,
         isSignedIn: chatGptConnected,
         login: connectChatGPT,
-    } = useSignInWithChatGPT({ onSuccess: () => setProvider('chatgpt') });
+    } = useChatGPT({ onSuccess: () => setProvider('chatgpt') });
     const needsChatGptExtension = chatGptStatus === 'needs-extension';
 
     // Global keyboard shortcut
@@ -195,7 +191,7 @@ export default function CommandBar() {
         if (isOpen) {
             setTimeout(() => inputRef.current?.focus(), 60);
             try {
-                const saved = sessionStorage.getItem(COMMAND_BAR_STORAGE_KEY);
+                const saved = sessionStorage.getItem(commandStorageKey);
                 if (saved) {
                     const { query: q, aiResponse: r } = JSON.parse(saved);
                     if (q) setQuery(q);
@@ -205,7 +201,7 @@ export default function CommandBar() {
         } else {
             try {
                 const state = { query, aiResponse };
-                sessionStorage.setItem(COMMAND_BAR_STORAGE_KEY, JSON.stringify(state));
+                sessionStorage.setItem(commandStorageKey, JSON.stringify(state));
             } catch {}
             setQuery('');
             setAiResponse(null);
@@ -221,17 +217,16 @@ export default function CommandBar() {
         setAiResponse(null);
 
         const username    = user?.name || user?.firstName || (mentor ? 'Mentor' : 'Learner');
-        const csrfToken   = getCsrfToken();
-        const csrfHeaders = csrfToken ? { 'X-CSRF-Token': csrfToken } : {};
         const activeP     = localStorage.getItem(PROVIDER_STORAGE_KEY) || 'gemini';
         const useChatGPT  = activeP === 'chatgpt' && chatGptConnected;
 
         try {
-            const { data } = useChatGPT
-                ? await axios.post(CHATGPT_ENDPOINT, { question: q, username },
-                    { withCredentials: true, headers: { ...(await openaiAuthHeaders()), ...csrfHeaders } })
-                : await axios.post(API_ENDPOINT, { question: q, username },
-                    { withCredentials: true, headers: csrfHeaders });
+            const endpoint = useChatGPT ? '/help/ask-ai-chatgpt' : '/help/ask-ai';
+            const data = await apiCall(endpoint, {
+                method: 'POST',
+                body: { question: q, username },
+                headers: useChatGPT ? await chatGPTHeaders() : {},
+            });
             setAiResponse(data.answer);
             setQuery('');
         } catch {
@@ -251,9 +246,9 @@ export default function CommandBar() {
         if (query) chatHistory.push({ role: 'user', text: query });
         if (aiResponse) chatHistory.push({ role: 'assistant', text: aiResponse });
         if (chatHistory.length > 0) {
-            sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory));
+            sessionStorage.setItem(chatStorageKey, JSON.stringify(chatHistory));
         }
-        sessionStorage.removeItem(COMMAND_BAR_STORAGE_KEY);
+        sessionStorage.removeItem(commandStorageKey);
         setIsOpen(false);
         navigate(zenPath);
     }, [query, aiResponse, navigate, zenPath]);
