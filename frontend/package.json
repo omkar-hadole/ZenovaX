@@ -21,7 +21,7 @@
     "framer-motion": "^11.18.2",
     "gsap": "^3.13.0",
     "html5-qrcode": "^2.3.8",
-    "katex": "^0.18.1",
+    "katex": "0.18.10",
     "lenis": "^1.1.18",
     "lucide-react": "^0.552.0",
     "react": "^19.1.1",
@@ -38,7 +38,11 @@
     "three": "^0.180.0"
   },
   "overrides": {
-    "dompurify": "^3.4.12"
+    "dompurify": "^3.5.2",
+    "katex": "$katex",
+    "workbox-build": {
+      "glob": "15.0.9"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",

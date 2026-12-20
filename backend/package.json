@@ -37,10 +37,10 @@
     "jose": "^5.10.0",
     "multer": "^2.2.0",
     "node-cache": "^5.1.2",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^10.6.8",
     "pyodide": "^314.0.2",
     "rate-limit-redis": "^5.0.0",
-    "semver": "^7.5.4",
+    "semver": "^7.8.6",
     "serverless-http": "^4.0.0",
     "winston": "^3.19.0",
     "xss": "^1.0.15",
@@ -50,5 +50,20 @@
     "eslint": "^8.0.0",
     "nodemon": "^3.1.7",
     "prisma": "^6.19.3"
+  },
+  "overrides": {
+    "@openai-oauth/ai-sdk": {
+      "@ai-sdk/openai": "3.0.150",
+      "@ai-sdk/provider-utils": "4.0.69"
+    },
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.3",
+      "effect": "3.22.6"
+    },
+    "bullmq": {
+      "semver": "$semver"
+    },
+    "file-entry-cache@^6.0.1": "8.0.0",
+    "minimatch@^10.2.1": "11.0.19"
   }
 }
