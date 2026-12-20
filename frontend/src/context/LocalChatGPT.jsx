@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Link2, Unlink } from 'lucide-react';
 import { useSignInWithChatGPT, openaiAuthHeaders } from '@openai-oauth/react';
 import { completeLogin, startLogin } from '@openai-oauth/web';
 import { useAuth } from './AuthContext';
@@ -32,7 +33,58 @@ async function linkRequest(method, body) {
     return apiCall(linkPath, { method, body });
 }
 
+function ConnectionDialog({ disconnect, onCancel, onConfirm }) {
+    const dialog = useRef(null);
+    const Icon = disconnect ? Unlink : Link2;
+
+    useEffect(() => {
+        const element = dialog.current;
+        element.showModal();
+        return () => element.close();
+    }, []);
+
+    return (
+        <dialog
+            ref={dialog}
+            aria-labelledby="chatgpt-title"
+            aria-describedby="chatgpt-description"
+            onCancel={onCancel}
+            onKeyDown={event => event.stopPropagation()}
+            onClick={event => { if (event.target === event.currentTarget) onCancel(); }}
+            className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm dark:bg-gray-900 dark:text-white"
+        >
+            <div className="p-6">
+                <div className={`mb-4 flex size-11 items-center justify-center rounded-xl ${disconnect
+                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                    : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'}`}>
+                    <Icon aria-hidden="true" size={22} />
+                </div>
+                <h2 id="chatgpt-title" className="text-xl font-semibold">
+                    {disconnect ? 'Disconnect ChatGPT?' : 'Connect ChatGPT?'}
+                </h2>
+                <p id="chatgpt-description" className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-gray-300">
+                    {disconnect
+                        ? 'Every device signed in to this ZenovaX account will lose access to your ChatGPT plan. You can reconnect from your Mac anytime.'
+                        : 'This Mac will link ChatGPT to your ZenovaX account. Every device signed in to this account can use your ChatGPT plan until you disconnect.'}
+                </p>
+                <div className="mt-6 flex justify-end gap-3 text-sm font-medium">
+                    <button type="button" onClick={onCancel}
+                        className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 hover:bg-slate-50 dark:border-gray-700 dark:hover:bg-gray-800">
+                        Cancel
+                    </button>
+                    <button type="button" onClick={onConfirm}
+                        className={`min-h-11 cursor-pointer rounded-xl px-4 text-white ${disconnect
+                            ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
+                        {disconnect ? 'Disconnect' : 'Connect'}
+                    </button>
+                </div>
+            </div>
+        </dialog>
+    );
+}
+
 function LocalConnection({ children, userId }) {
+    const [action, setAction] = useState(null);
     const [connected, setConnected] = useState(false);
     const [extension, setExtension] = useState(null);
     const [error, setError] = useState('');
@@ -84,7 +136,6 @@ function LocalConnection({ children, userId }) {
                 setError(result.connected ? '' : 'Connect ChatGPT on your desktop with this ZenovaX account, then try again.');
                 return;
             }
-            if (!window.confirm('Link ChatGPT to your ZenovaX account on this Mac? Other devices signed into this account can use your ChatGPT plan until you disconnect.')) return;
             sessionStorage.setItem(pendingUser, userId);
             const result = await startLogin();
             if (result.status === 'needs-extension') setExtension(result.installUrl);
@@ -94,7 +145,6 @@ function LocalConnection({ children, userId }) {
     }
 
     async function logout() {
-        if (!window.confirm('Disconnect ChatGPT from all devices using this local ZenovaX account?')) return;
         try {
             await linkRequest('DELETE');
             revision.current++;
@@ -109,12 +159,23 @@ function LocalConnection({ children, userId }) {
         isSignedIn: connected,
         status: extension && !connected ? 'needs-extension' : connected ? 'signed-in' : 'signed-out',
         installUrl: extension,
-        login,
-        logout,
+        login: desktop ? () => setAction('connect') : login,
+        logout: () => setAction('disconnect'),
     };
     return (
         <Connection.Provider value={value}>
             {children}
+            {action && (
+                <ConnectionDialog
+                    disconnect={action === 'disconnect'}
+                    onCancel={() => setAction(null)}
+                    onConfirm={() => {
+                        setAction(null);
+                        if (action === 'disconnect') logout();
+                        else login();
+                    }}
+                />
+            )}
             {error && <button role="alert" onClick={() => setError('')}
                 className="fixed bottom-5 left-1/2 z-[9999] w-80 -translate-x-1/2 rounded-xl bg-slate-900 p-4 text-sm text-white">
                 {error} ×
