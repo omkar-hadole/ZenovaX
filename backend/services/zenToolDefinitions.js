@@ -3,6 +3,47 @@ const { tool } = require("ai");
 const { z } = require("zod");
 const zenTools = require("./zenTools");
 
+const DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+const MS_PER_DAY = 86_400_000;
+const dayCountDescription = "Calculate the signed number of elapsed calendar days from startDate to endDate. Same date returns zero. Use for exact ages in days and day counts between dates.";
+const dayCountDeclaration = {
+    name: "count_calendar_days",
+    description: dayCountDescription,
+    parameters: {
+        type: SchemaType.OBJECT,
+        properties: {
+            startDate: { type: SchemaType.STRING, description: "Start date in YYYY-MM-DD format." },
+            endDate: { type: SchemaType.STRING, description: "End date in YYYY-MM-DD format." },
+        },
+        required: ["startDate", "endDate"],
+    },
+};
+
+function parseCalendarDate(value) {
+    if (typeof value !== 'string' || !DATE_FORMAT.test(value)) return NaN;
+    const timestamp = Date.parse(value + 'T00:00:00Z');
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) return NaN;
+    return timestamp;
+}
+
+function countCalendarDays({ startDate, endDate } = {}) {
+    const start = parseCalendarDate(startDate);
+    const end = parseCalendarDate(endDate);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+        return { error: 'Use valid calendar dates in YYYY-MM-DD format.' };
+    }
+    return { startDate, endDate, days: (end - start) / MS_PER_DAY };
+}
+
+const dayCountTool = tool({
+    description: dayCountDescription,
+    inputSchema: z.object({
+        startDate: z.string().regex(DATE_FORMAT).describe("Start date in YYYY-MM-DD format."),
+        endDate: z.string().regex(DATE_FORMAT).describe("End date in YYYY-MM-DD format."),
+    }),
+    execute: countCalendarDays,
+});
+
 const LEARNER_GEMINI_FN = [
     {
         name: "get_recent_sessions",
@@ -103,6 +144,8 @@ const MENTOR_GEMINI_FN = [
 
 const executeZenTool = async (name, prisma, cache, userId, args = {}) => {
     switch (name) {
+        case "count_calendar_days":
+            return countCalendarDays(args);
         case "get_recent_sessions":
             return zenTools.getRecentSessions(prisma, userId, { limit: args.limit });
         case "search_mentors":
@@ -131,17 +174,19 @@ const executeZenTool = async (name, prisma, cache, userId, args = {}) => {
 };
 exports.executeZenTool = executeZenTool;
 
-exports.getDeclarationsForRole = (role) => {
+exports.getDeclarationsForRole = (role, userId) => {
+    if (!userId) return [dayCountDeclaration];
     const isMentor = role === 'MENTOR' || role === 'BOTH';
-    return isMentor ? MENTOR_GEMINI_FN : LEARNER_GEMINI_FN;
+    return [dayCountDeclaration, ...(isMentor ? MENTOR_GEMINI_FN : LEARNER_GEMINI_FN)];
 };
 
 exports.buildVercelToolsForRole = (prisma, cache, userId, role) => {
     const isMentor = role === 'MENTOR' || role === 'BOTH';
-    if (!userId) return undefined;
+    if (!userId) return { count_calendar_days: dayCountTool };
 
     if (isMentor) {
         return {
+            count_calendar_days: dayCountTool,
             get_mentor_upcoming_sessions: tool({
                 description: MENTOR_GEMINI_FN[0].description,
                 inputSchema: z.object({
@@ -179,6 +224,7 @@ exports.buildVercelToolsForRole = (prisma, cache, userId, role) => {
     }
 
     return {
+        count_calendar_days: dayCountTool,
         get_recent_sessions: tool({
             description: LEARNER_GEMINI_FN[0].description,
             inputSchema: z.object({

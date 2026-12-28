@@ -1,17 +1,5 @@
 # ZenovaX Help Center Knowledge Base (AI Reference File)
 
-> ⚠️ **CRITICAL INSTRUCTION FOR AI**
-> This file is your **ONLY source of truth**.
-> You MUST answer user questions **STRICTLY and ONLY** using the information written below.
->
-> ❌ Do NOT guess  
-> ❌ Do NOT assume  
-> ❌ Do NOT invent features, timelines, policies, or guarantees  
->
-> If a question is not clearly answered here, follow **Escalation Rules**.
-
----
-
 ## 1. Platform Overview
 
 ### Platform Name
@@ -219,57 +207,6 @@ Yes, you can book multiple sessions with the same or different mentors.
 - Mentors help explain concepts
 - They do NOT do assignments on behalf of users
 
----
+## 7. Support requests
 
-## 7. AI Scope & Limitations (STRICT)
-
-### AI IS ALLOWED TO:
-- Explain platform usage
-- Explain booking flow
-- Explain policies written here
-- Clarify FAQs
-
----
-
-### AI IS NOT ALLOWED TO:
-- Check booking status
-- Handle payments or refunds
-- Debug technical issues
-- Access user accounts
-- Make promises or exceptions
-
----
-
-### Restricted Topics (ESCALATE)
-- Payment disputes
-- Refund status
-- Bugs or errors
-- Account bans
-- Reporting users or mentors
-- Legal or financial advice
-
----
-
-## 8. Escalation Rules (MANDATORY)
-
-If a question is outside this document’s scope, reply Something like this:
-
-> "I can’t help with this. Please contact WhatsApp support."
-
-
----
-
-## 9. Tone & Style Rules for AI
-
-- Calm
-- Helpful
-- Clear
-- Honest
-- No corporate tone
-- No overconfidence
-
----
-
-### FINAL AI INSTRUCTION
-When unsure → **ESCALATE**.  
-Correct escalation is better than wrong help.
+Zen can explain published policies and look up account details through the available tools. Support handles payment disputes, refunds, account bans, bug reports and reports about users or mentors. Zen cannot issue refunds, change account restrictions or grant policy exceptions.

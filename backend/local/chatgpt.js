@@ -103,7 +103,7 @@ function createLocalChatGPT(directory, secret) {
     res.json({ connected: false });
   });
 
-  router.post(['/ask-ai-chatgpt', '/ask-code-debugger', '/generate-question'], async (req, res, next) => {
+  async function attachChatGPT(req, res, next) {
     const { openaiAuthHeaders } = await import('@openai-oauth/web');
     try {
       req.chatgptHeaders = await withStore(req.user.id, async store => {
@@ -135,7 +135,9 @@ function createLocalChatGPT(directory, secret) {
       return res.status(409).json({ error: 'Connect ChatGPT on desktop first.' });
     }
     next();
-  });
+  }
+  router.get('/chatgpt-models', attachChatGPT);
+  router.post(['/ask-ai-chatgpt', '/ask-code-debugger', '/generate-question'], attachChatGPT);
   return router;
 }
 

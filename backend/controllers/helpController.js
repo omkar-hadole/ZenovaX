@@ -9,6 +9,16 @@ exports.askAI = async (req, res, next) => {
   }
 };
 
+exports.chatGPTModels = async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const catalog = await helpService.chatGPTModels(req.chatgptHeaders ?? req.headers);
+    return res.json(catalog);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 exports.askAIWithChatGPT = async (req, res, next) => {
   try {
     const result = await helpService.askAIWithChatGPT(req.prisma, req.cache, req.user, req.body, req.chatgptHeaders ?? req.headers);

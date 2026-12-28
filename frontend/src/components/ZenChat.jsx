@@ -4,9 +4,11 @@ import remarkBreaks from 'remark-breaks';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import './ZenModelPicker.css';
+import ZenOrb from './ZenOrb';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { Send, Sparkles, Link2, CheckCircle2, LogOut, Copy, Check, MessageSquarePlus, ExternalLink } from 'lucide-react';
+import { Send, ChevronDown, Sparkles, Link2, LogOut, Copy, Check, MessageSquarePlus, ExternalLink } from 'lucide-react';
 import { useChatGPT, chatGPTHeaders } from '../context/LocalChatGPT';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -274,98 +276,49 @@ const ChatMessageItem = React.memo(({ m, i, isCopied, onCopy }) => {
     );
 });
 
-const AnimatedOrb = React.memo(({ isTyping, isThinking, isDark }) => {
-    const canvasRef = useRef(null);
-    const particlesRef = useRef([]);
-    const animationRef = useRef(null);
+function useChatModels(connected, userId) {
+    const [catalog, setCatalog] = useState(null);
+    const [revision, setRevision] = useState(0);
+    const refresh = useCallback(() => setRevision(value => value + 1), []);
 
     useEffect(() => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
+        if (!connected) {
+            setCatalog(null);
+            return;
+        }
 
-        const ctx = canvas.getContext('2d');
-        const centerX = canvas.width / 2;
-        const centerY = canvas.height / 2;
-        const baseRadius = 40;
-
-        if (particlesRef.current.length === 0) {
-            for (let i = 0; i < 50; i++) {
-                const angle = (Math.PI * 2 * i) / 50;
-                particlesRef.current.push({
-                    angle,
-                    radius: baseRadius + Math.random() * 10,
-                    speed: 0.01 + Math.random() * 0.02,
-                    size: 1 + Math.random() * 2,
-                    opacity: 0.3 + Math.random() * 0.7,
-                    offset: Math.random() * Math.PI * 2,
-                });
+        const controller = new AbortController();
+        const { signal } = controller;
+        async function load() {
+            try {
+                const headers = await chatGPTHeaders();
+                if (signal.aborted) return;
+                const { models, accountKey, defaultModel } = await apiCall('/help/chatgpt-models', { headers, signal });
+                if (signal.aborted) return;
+                const key = `zen-chat-model:${userId}:${accountKey}`;
+                const saved = localStorage.getItem(key);
+                const selected = models.includes(saved) ? saved : defaultModel;
+                setCatalog({ models, selected, key, accountKey });
+            } catch {
+                if (!signal.aborted) setCatalog({ failed: true });
             }
         }
 
-        let isVisible = true;
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                isVisible = entry.isIntersecting;
-            },
-            { threshold: 0.05 }
-        );
-        observer.observe(canvas);
-
-        const animate = () => {
-            if (isVisible && !document.hidden) {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-                const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, baseRadius + 40);
-                if (isDark) {
-                    gradient.addColorStop(0, 'rgba(140, 130, 255, 0.95)');
-                    gradient.addColorStop(0.35, 'rgba(100, 80, 230, 0.55)');
-                    gradient.addColorStop(0.7, 'rgba(80, 60, 200, 0.15)');
-                    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                } else {
-                    gradient.addColorStop(0, 'rgba(180, 190, 255, 0.9)');
-                    gradient.addColorStop(0.4, 'rgba(122, 121, 230, 0.5)');
-                    gradient.addColorStop(0.8, 'rgba(255, 255, 255, 0)');
-                }
-                ctx.fillStyle = gradient;
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                particlesRef.current.forEach((particle) => {
-                    particle.angle += particle.speed;
-
-                    let radiusModifier = 0;
-                    if (isThinking) {
-                        radiusModifier = Math.sin(Date.now() / 200 + particle.offset) * 8;
-                    } else if (isTyping) {
-                        radiusModifier = Math.sin(Date.now() / 300 + particle.offset) * 4;
-                    }
-
-                    const x = centerX + Math.cos(particle.angle) * (particle.radius + radiusModifier);
-                    const y = centerY + Math.sin(particle.angle) * (particle.radius + radiusModifier);
-
-                    ctx.beginPath();
-                    ctx.arc(x, y, particle.size, 0, Math.PI * 2);
-                    ctx.fillStyle = isDark
-                        ? `rgba(160, 150, 255, ${particle.opacity})`
-                        : `rgba(122, 121, 230, ${particle.opacity})`;
-                    ctx.fill();
-                });
-            }
-
-            animationRef.current = requestAnimationFrame(animate);
-        };
-
-        animate();
-
+        load();
+        window.addEventListener('focus', refresh);
         return () => {
-            observer.disconnect();
-            if (animationRef.current) {
-                cancelAnimationFrame(animationRef.current);
-            }
+            controller.abort();
+            window.removeEventListener('focus', refresh);
         };
-    }, [isTyping, isThinking, isDark]);
+    }, [connected, userId, revision, refresh]);
 
-    return <canvas ref={canvasRef} width={200} height={200} className="mx-auto" />;
-});
+    function select(selected) {
+        localStorage.setItem(catalog.key, selected);
+        setCatalog({ ...catalog, selected });
+    }
+
+    return { catalog, select, refresh };
+}
 
 export default function ZenChat({ fallbackName = 'Creator' }) {
     const { user } = useAuth();
@@ -399,6 +352,7 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
             setShowQuotaSuggestion(false);
         },
     });
+    const { catalog, select, refresh } = useChatModels(chatGptConnected, user.id);
     const needsChatGptExtension = chatGptStatus === 'needs-extension';
 
     const prevChatLengthRef = useRef(chat.length);
@@ -464,15 +418,27 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
             const endpoint = useChatGPT ? '/help/ask-ai-chatgpt' : '/help/ask-ai';
             const data = await apiCall(endpoint, {
                 method: 'POST',
-                body: { question: q, username },
+                body: {
+                    question: q,
+                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                    username,
+                    ...(useChatGPT && catalog?.selected && {
+                        model: catalog.selected,
+                        accountKey: catalog.accountKey,
+                    }),
+                },
                 headers: useChatGPT ? await chatGPTHeaders() : {},
-                });
+            });
             setChat(prev => [...prev, { role: 'assistant', text: data.answer }]);
             if (data.suggestChatGPT && !chatGptConnected) {
                 setShowQuotaSuggestion(true);
             }
-        } catch {
-            setChat(prev => [...prev, { role: 'assistant', text: "Service unavailable. Please contact support." }]);
+        } catch (error) {
+            if (useChatGPT) refresh();
+            const text = useChatGPT && error.error
+                ? error.error
+                : 'Service unavailable. Please try again.';
+            setChat(prev => [...prev, { role: 'assistant', text }]);
         }
         setLoading(false);
     };
@@ -516,8 +482,8 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
                 <div className="w-full max-w-[900px] flex flex-col items-center my-auto p-4 pb-4">
 
                     <div className="text-center w-full mb-8">
-                        <div className="flex justify-center mb-6 scale-125">
-                            <AnimatedOrb isTyping={isTyping} isThinking={loading} isDark={isDark} />
+                        <div className="flex justify-center mb-6">
+                            <ZenOrb isTyping={isTyping} isThinking={loading} isDark={isDark} />
                         </div>
 
                         {chat.length === 0 && (
@@ -562,7 +528,7 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
                 </div>
             </div>
 
-            <div className="w-full flex justify-center pt-2 px-3 pb-3 sm:p-6 sm:pt-2 z-50 bg-white/0">
+            <div className="w-full flex justify-center pt-2 px-3 pb-2 sm:px-6 sm:pb-3 z-50 bg-white/0">
                 <div className="w-full max-w-[850px]">
 
                     {showQuotaSuggestion && (
@@ -607,8 +573,30 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
                                         : 'text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300'
                                         }`}
                                 >
-                                    <CheckCircle2 className="w-3 h-3" /> Your ChatGPT
+                                    Your ChatGPT
                                 </button>
+                                {provider === 'chatgpt' && (catalog?.failed ? (
+                                    <button onClick={refresh} className="text-xs text-indigo-600 dark:text-indigo-300 hover:underline">
+                                        Models unavailable · Retry
+                                    </button>
+                                ) : (
+                                    <label className="zen-model-picker">
+                                        <select
+                                            aria-label="ChatGPT model"
+                                            value={catalog?.selected || ''}
+                                            disabled={!catalog || loading}
+                                            onChange={event => select(event.target.value)}
+                                        >
+                                            {!catalog && <option value="">Loading models…</option>}
+                                            {catalog?.models.map(id => (
+                                                <option key={id} value={id}>
+                                                    {id.replace(/^gpt-/i, 'GPT-').replace(/-([a-z])/g, (_, letter) => ' ' + letter.toUpperCase())}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown size={13} aria-hidden="true" />
+                                    </label>
+                                ))}
                                 <button
                                     onClick={disconnectChatGPT}
                                     title="Disconnect ChatGPT"
@@ -670,7 +658,7 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
                             <Send size={17} strokeWidth={2.5} />
                         </button>
                     </div>
-                    <p className="text-[11px] text-slate-400 dark:text-gray-500 text-center mt-2 select-none">Zen is AI and can make mistakes.</p>
+                    <p className="text-[11px] text-slate-400 dark:text-gray-500 text-center mt-1 leading-4 select-none">Zen is AI and can make mistakes.</p>
                 </div>
             </div>
         </div>

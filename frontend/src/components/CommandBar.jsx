@@ -224,7 +224,7 @@ export default function CommandBar() {
             const endpoint = useChatGPT ? '/help/ask-ai-chatgpt' : '/help/ask-ai';
             const data = await apiCall(endpoint, {
                 method: 'POST',
-                body: { question: q, username },
+                body: { question: q, username, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
                 headers: useChatGPT ? await chatGPTHeaders() : {},
             });
             setAiResponse(data.answer);

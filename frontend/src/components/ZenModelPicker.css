@@ -1,0 +1,97 @@
+.zen-model-picker {
+    --picker-ink: #5046ba;
+    --picker-tint: #edf0ff;
+    --picker-hover: #e0e7ff;
+    --picker-surface: white;
+    --picker-text: #394057;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: min(15rem, 100%);
+    color: var(--picker-ink);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+[data-theme="dark"] .zen-model-picker {
+    --picker-ink: #c0c7ff;
+    --picker-tint: #6366f126;
+    --picker-hover: #6366f140;
+    --picker-surface: #1b2132;
+    --picker-text: #e2e8f0;
+}
+
+.zen-model-picker select {
+    appearance: none;
+    field-sizing: content;
+    max-width: 100%;
+    min-width: 0;
+    height: 24px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 999px;
+    color: inherit;
+    background: var(--picker-tint);
+    font: inherit;
+    text-align: center;
+    text-align-last: center;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.zen-model-picker select:hover { background: var(--picker-hover); }
+.zen-model-picker select:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.zen-model-picker select:disabled { opacity: .65; cursor: default; }
+.zen-model-picker svg { position: absolute; right: 8px; pointer-events: none; }
+.zen-model-picker select:open + svg { transform: rotate(180deg); }
+
+@supports (appearance: base-select) {
+    .zen-model-picker select,
+    .zen-model-picker select::picker(select) {
+        appearance: base-select;
+        border: 0;
+    }
+
+    .zen-model-picker select { justify-content: center; align-items: center; }
+    .zen-model-picker select::picker-icon { display: none; }
+
+    .zen-model-picker select::picker(select) {
+        margin-block: 6px;
+        padding: 4px;
+        min-width: min(164px, 94vw);
+        max-width: 94vw;
+        max-height: min(300px, 45dvh);
+        overflow-y: auto;
+        border-radius: 12px;
+        scrollbar-width: none;
+        background: var(--picker-surface);
+        color: var(--picker-text);
+        box-shadow: 0 5px 22px #1619471c;
+    }
+
+    .zen-model-picker option {
+        justify-content: center;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+    }
+
+    .zen-model-picker option:hover,
+    .zen-model-picker option:focus-visible { background: var(--picker-tint); }
+    .zen-model-picker option:checked { color: var(--picker-ink); background: var(--picker-hover); }
+    .zen-model-picker option::checkmark { display: none; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .zen-model-picker svg { transition: transform 140ms ease-out; }
+        .zen-model-picker select:open::picker(select) {
+            animation: zen-picker-in 140ms ease-out;
+        }
+    }
+}
+
+@keyframes zen-picker-in {
+    from { opacity: 0; transform: translateY(3px); }
+}

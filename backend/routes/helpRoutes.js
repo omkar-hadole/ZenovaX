@@ -19,6 +19,7 @@ router.use((req, res, next) => {
 router.use(aiLimiter);
 
 router.post("/ask-ai", helpController.askAI);
+router.get("/chatgpt-models", helpController.chatGPTModels);
 router.post("/ask-ai-chatgpt", helpController.askAIWithChatGPT);
 router.post("/generate-question", helpController.generateCodingQuestion);
 router.post("/ask-code-debugger", helpController.askCodeDebugger);
