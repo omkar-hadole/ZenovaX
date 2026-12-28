@@ -32,24 +32,24 @@ import { apiCall } from '../utils/api';
 const PROVIDER_STORAGE_KEY = 'zen-ai-provider';
 
 const LEARNER_QUICK_ACTIONS = [
-    { id: 'next-session',  icon: Calendar,     label: 'When is my next session?',                  prompt: 'When is my next session?' },
-    { id: 'recommend',     icon: Users,         label: 'Recommend a mentor for Fullstack MERN',     prompt: 'Recommend top mentors for Fullstack MERN development' },
-    { id: 'refund',        icon: HelpCircle,    label: 'What is the refund & cancellation policy?', prompt: 'What is the refund and cancellation policy for sessions?' },
-    { id: 'nav-bookings',  icon: BookOpen,      label: 'Go to My Bookings',                         path: '/bookings' },
-    { id: 'nav-mentors',   icon: Users,         label: 'Browse Mentors Directory',                  path: '/mentors' },
-    { id: 'nav-zen',       icon: MessageSquare, label: 'Open Zen AI Workspace',                     path: '/zen' },
+    { id: 'next-session', icon: Calendar, label: 'When is my next session?', prompt: 'When is my next session?' },
+    { id: 'recommend', icon: Users, label: 'Recommend a mentor for Fullstack MERN', prompt: 'Recommend top mentors for Fullstack MERN development' },
+    { id: 'refund', icon: HelpCircle, label: 'What is the refund & cancellation policy?', prompt: 'What is the refund and cancellation policy for sessions?' },
+    { id: 'nav-bookings', icon: BookOpen, label: 'Go to My Bookings', path: '/bookings' },
+    { id: 'nav-mentors', icon: Users, label: 'Browse Mentors Directory', path: '/mentors' },
+    { id: 'nav-zen', icon: MessageSquare, label: 'Open Zen AI Workspace', path: '/zen' },
 ];
 
 const MENTOR_QUICK_ACTIONS = [
-    { id: 'next-session',    icon: Calendar,     label: 'What are my upcoming sessions?',            prompt: 'What are my upcoming sessions based on my schedule?' },
-    { id: 'nav-sessions',    icon: Calendar,     label: 'View My Sessions',                          path: '/mentor/sessions' },
-    { id: 'nav-reviews',     icon: Star,         label: 'View My Reviews',                           path: '/mentor/reviews' },
-    { id: 'nav-earnings',    icon: DollarSign,   label: 'View My Earnings',                          path: '/mentor/earnings' },
-    { id: 'nav-scan',        icon: QrCode,       label: 'Scan Attendance',                           path: '/mentor/scan-attendance' },
-    { id: 'nav-cq',          icon: BookOpen,     label: 'Coding Questions',                          path: '/mentor/coding-questions' },
-    { id: 'prepare-session', icon: Sparkles,     label: 'Help me prepare for my next session',        prompt: 'Help me prepare for my next session based on my upcoming schedule' },
-    { id: 'summarize',       icon: HelpCircle,   label: 'Summarize my recent sessions',               prompt: 'Summarize my recent sessions and give me highlights' },
-    { id: 'nav-zen',         icon: MessageSquare, label: 'Open Zen AI Workspace',                     path: '/mentor/zen' },
+    { id: 'next-session', icon: Calendar, label: 'What are my upcoming sessions?', prompt: 'What are my upcoming sessions based on my schedule?' },
+    { id: 'nav-sessions', icon: Calendar, label: 'View My Sessions', path: '/mentor/sessions' },
+    { id: 'nav-reviews', icon: Star, label: 'View My Reviews', path: '/mentor/reviews' },
+    { id: 'nav-earnings', icon: DollarSign, label: 'View My Earnings', path: '/mentor/earnings' },
+    { id: 'nav-scan', icon: QrCode, label: 'Scan Attendance', path: '/mentor/scan-attendance' },
+    { id: 'nav-cq', icon: BookOpen, label: 'Coding Questions', path: '/mentor/coding-questions' },
+    { id: 'prepare-session', icon: Sparkles, label: 'Help me prepare for my next session', prompt: 'Help me prepare for my next session based on my upcoming schedule' },
+    { id: 'summarize', icon: HelpCircle, label: 'Summarize my recent sessions', prompt: 'Summarize my recent sessions and give me highlights' },
+    { id: 'nav-zen', icon: MessageSquare, label: 'Open Zen AI Workspace', path: '/mentor/zen' },
 ];
 
 const isMentor = (role) => role === 'MENTOR' || role === 'BOTH';
@@ -61,7 +61,7 @@ const CodeBlock = React.memo(({ language, value }) => {
             await navigator.clipboard.writeText(value);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch {}
+        } catch { }
     };
     return (
         <div className="relative my-3 rounded-xl overflow-hidden border border-slate-800 bg-gray-950 text-gray-100 font-mono text-xs shadow-lg">
@@ -133,17 +133,17 @@ const MARKDOWN_COMPONENTS = {
 };
 
 export default function CommandBar() {
-    const [isOpen, setIsOpen]       = useState(false);
-    const [query, setQuery]         = useState('');
+    const [isOpen, setIsOpen] = useState(false);
+    const [query, setQuery] = useState('');
     const [aiResponse, setAiResponse] = useState(null);
-    const [loading, setLoading]     = useState(false);
-    const [copied, setCopied]       = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [copied, setCopied] = useState(false);
     const [provider, setProviderState] = useState(() => localStorage.getItem(PROVIDER_STORAGE_KEY) || 'gemini');
 
     const inputRef = useRef(null);
-    const navigate  = useNavigate();
-    const location  = useLocation();
-    const { user }  = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { user } = useAuth();
     const commandStorageKey = 'command-bar-state:' + user?.id;
     const chatStorageKey = 'zen-chat-history:' + user?.id;
     const mentor = isMentor(user?.role);
@@ -197,12 +197,12 @@ export default function CommandBar() {
                     if (q) setQuery(q);
                     if (r) setAiResponse(r);
                 }
-            } catch {}
+            } catch { }
         } else {
             try {
                 const state = { query, aiResponse };
                 sessionStorage.setItem(commandStorageKey, JSON.stringify(state));
-            } catch {}
+            } catch { }
             setQuery('');
             setAiResponse(null);
             setLoading(false);
@@ -216,9 +216,9 @@ export default function CommandBar() {
         setLoading(true);
         setAiResponse(null);
 
-        const username    = user?.name || user?.firstName || (mentor ? 'Mentor' : 'Learner');
-        const activeP     = localStorage.getItem(PROVIDER_STORAGE_KEY) || 'gemini';
-        const useChatGPT  = activeP === 'chatgpt' && chatGptConnected;
+        const username = user?.name || user?.firstName || (mentor ? 'Mentor' : 'Learner');
+        const activeP = localStorage.getItem(PROVIDER_STORAGE_KEY) || 'gemini';
+        const useChatGPT = activeP === 'chatgpt' && chatGptConnected;
 
         try {
             const endpoint = useChatGPT ? '/help/ask-ai-chatgpt' : '/help/ask-ai';
@@ -237,7 +237,7 @@ export default function CommandBar() {
     }, [query, loading, user, chatGptConnected, mentor]);
 
     const handleAction = (action) => {
-        if (action.path)    { setIsOpen(false); navigate(action.path); }
+        if (action.path) { setIsOpen(false); navigate(action.path); }
         else if (action.prompt) { setQuery(action.prompt); handleAskAI(action.prompt); }
     };
 
@@ -255,7 +255,7 @@ export default function CommandBar() {
 
     const handleCopy = async () => {
         if (!aiResponse) return;
-        try { await navigator.clipboard.writeText(aiResponse); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
+        try { await navigator.clipboard.writeText(aiResponse); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { }
     };
 
     const filtered = query.trim()

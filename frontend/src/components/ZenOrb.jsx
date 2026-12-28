@@ -1,74 +1,57 @@
 import { memo, useEffect, useRef } from 'react';
+import { Camera, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer } from 'three';
+import fragmentShader from './ZenOrb.frag?raw';
 
-const SIZE = 232;
 const RADIUS = 80;
 const FOLLOW_DISTANCE = 26;
-const SEGMENTS = 144;
-const RINGS = 106;
-const directions = Array.from({ length: SEGMENTS }, (_, index) => {
-    const angle = index * 2 * Math.PI / SEGMENTS;
-    return { x: Math.cos(angle), y: Math.sin(angle) };
-});
 
-function drawOrb(ctx, phase, energy, dark, hover) {
-    const half = SIZE / 2;
-    ctx.clearRect(-half, -half, SIZE, SIZE);
-    ctx.save();
-    const ink = ctx.createLinearGradient(-22, -74, 22, 76);
-    ink.addColorStop(0, dark ? '#94aaff' : '#595BCC');
-    ink.addColorStop(0.46, dark ? '#627bff' : '#7A79E6');
-    ink.addColorStop(0.71, dark ? '#9676bd' : '#7A79E6');
-    ink.addColorStop(1, dark ? '#fc9484' : '#9A83D9');
-    ctx.strokeStyle = ink;
-    ctx.fillStyle = ink;
-    ctx.lineWidth = 0.62;
-    ctx.lineJoin = 'round';
-    ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
-
-    // Relax from folded silk to a nearly round shell, then gather again.
-    const fold = 0.5 + 0.5 * Math.cos(phase * 1.1);
-    const ripple = 0.14 + 0.86 * fold + 0.12 * energy;
-    const tilt = 0.4 * Math.sin(phase * 0.9) + 0.48 * hover.x;
-    const twist = Math.sin(phase * 0.72 + 0.8);
-    const drift = phase * 1.25 + hover.y * 0.55;
-    // Project slices of a sphere. Their spacing tightens along folds,
-    // so the same strokes also create the highlights at the silhouette.
-    for (let ring = 1; ring < RINGS; ring++) {
-        const latitude = Math.PI * ring / RINGS;
-        const radius = Math.sin(latitude);
-        const depth = Math.cos(latitude);
-        const offset = depth * (0.57 + 0.08 * twist);
-        const turn = depth * (3.5 - 0.9 * fold) + drift;
-        ctx.beginPath();
-        for (const direction of directions) {
-            const x = direction.x * radius;
-            const y = direction.y * radius;
-            const wave = Math.sin(5.4 * x + 0.6 * y + 1.65 * depth + drift - 1.15);
-            const edge = Math.sin(4 * y - 1.3 * x + turn);
-            const u = x + 0.065 * ripple * edge + 0.075 * fold * x + offset * (0.43 * tilt + 0.36 * y);
-            const v = y * (1 - 0.28 * fold) + 0.18 * ripple * wave
-                + 0.055 * ripple * edge + offset * (0.21 * twist + 0.48 * Math.sin(3.5 * x + turn - 1.4));
-            // The near side of the mesh reaches farther toward the pointer.
-            const pull = (0.075 + 0.065 * depth) * (1 + x * hover.x + y * hover.y);
-            ctx.lineTo(RADIUS * (u + pull * hover.x), RADIUS * (v + pull * hover.y));
-        }
-        ctx.closePath();
-        ctx.globalAlpha = (1 + 0.3 * hover.strength) * (dark ? 0.21 : 0.62) * radius ** 2 * (depth < 0 ? 0.48 : 1);
-        ctx.stroke();
-        // Layer translucent color behind the mesh so overlapping folds
-        // retain their depth on the light background.
-        if (!dark && ring % 3 === 0) {
-            ctx.globalCompositeOperation = 'destination-over';
-            ctx.globalAlpha = 0.012;
-            ctx.fill();
-            ctx.globalCompositeOperation = 'source-over';
-        }
+function createOrb(canvas) {
+    const context = canvas.getContext('webgl2', { alpha: true, powerPreference: 'low-power' });
+    if (!context) {
+        // A pearl silhouette for browsers with hardware acceleration disabled.
+        canvas.style.background = 'radial-gradient(ellipse 82px 80px at center, #524a9b, #7A79E6 60%, #c9cdff 90%, transparent)';
+        return null;
     }
-    // Soften only the light gathered along the folds.
-    ctx.globalAlpha = dark ? 0.5 : 0.16;
-    ctx.filter = `blur(${2.3 * ctx.canvas.width / SIZE}px)`;
-    ctx.drawImage(ctx.canvas, -half, -half, SIZE, SIZE);
-    ctx.restore();
+
+    const renderer = new WebGLRenderer({ canvas, context, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(320, 224, false);
+    const scene = new Scene();
+    const camera = new Camera();
+    const geometry = new PlaneGeometry(2, 2);
+    const uniforms = {
+        time: { value: 0 },
+        dark: { value: 0 },
+        pointer: { value: new Vector2() },
+        activity: { value: 0 },
+    };
+    const material = new ShaderMaterial({
+        uniforms,
+        vertexShader: `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = vec4(position.xy, 0.0, 1.0);
+            }
+        `,
+        fragmentShader,
+    });
+    scene.add(new Mesh(geometry, material));
+
+    return {
+        draw(phase, energy, dark, hover) {
+            uniforms.time.value = phase;
+            uniforms.dark.value = dark ? 1 : 0;
+            uniforms.pointer.value.set(hover.x, hover.y);
+            uniforms.activity.value = energy + 0.22 * hover.strength;
+            renderer.render(scene, camera);
+        },
+        dispose() {
+            geometry.dispose();
+            material.dispose();
+            renderer.dispose();
+        },
+    };
 }
 
 export default memo(function ZenOrb({ isTyping, isThinking, isDark }) {
@@ -82,12 +65,7 @@ export default memo(function ZenOrb({ isTyping, isThinking, isDark }) {
     useEffect(() => {
         const area = areaRef.current;
         const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        const resolution = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = canvas.height = Math.round(SIZE * resolution);
-        ctx.setTransform(resolution, 0, 0, resolution, canvas.width / 2, canvas.height / 2);
-
+        const orb = createOrb(canvas);
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let visible = false;
         let frame;
@@ -128,7 +106,7 @@ export default memo(function ZenOrb({ isTyping, isThinking, isDark }) {
                 canvas.style.transform = '';
             }
             phase += elapsed * (0.69 + 0.56 * energy);
-            drawOrb(ctx, phase, energy, isDark, hover);
+            orb?.draw(phase, energy, isDark, hover);
             frame = requestAnimationFrame(animate);
         }
 
@@ -139,7 +117,7 @@ export default memo(function ZenOrb({ isTyping, isThinking, isDark }) {
                 releasePointer();
                 Object.assign(hover, pointer);
                 canvas.style.transform = '';
-                if (visible && !document.hidden) drawOrb(ctx, phase, energy, isDark, hover);
+                if (visible && !document.hidden) orb?.draw(phase, energy, isDark, hover);
                 return;
             }
             frame = requestAnimationFrame(animate);
@@ -158,6 +136,7 @@ export default memo(function ZenOrb({ isTyping, isThinking, isDark }) {
         reducedMotion.addEventListener('change', updatePlayback);
         return () => {
             observer.disconnect();
+            orb?.dispose();
             area.removeEventListener('pointermove', trackPointer);
             area.removeEventListener('pointerleave', releasePointer);
             area.removeEventListener('pointercancel', releasePointer);
@@ -169,8 +148,8 @@ export default memo(function ZenOrb({ isTyping, isThinking, isDark }) {
     }, [isDark]);
 
     return (
-        <div ref={areaRef} className="size-[232px] -my-4 shrink-0">
-            <canvas ref={canvasRef} aria-hidden="true" className="size-full pointer-events-none" />
+        <div ref={areaRef} className="relative size-[232px] -my-4 shrink-0">
+            <canvas ref={canvasRef} aria-hidden="true" className="absolute top-1 -left-11 h-[224px] w-[320px] max-w-none pointer-events-none" />
         </div>
     );
 });

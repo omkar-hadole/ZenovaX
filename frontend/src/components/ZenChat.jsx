@@ -36,7 +36,7 @@ const CodeBlock = React.memo(({ language, value }) => {
             await navigator.clipboard.writeText(value);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch {}
+        } catch { }
     };
 
     return (
@@ -239,11 +239,10 @@ const ChatMessageItem = React.memo(({ m, i, isCopied, onCopy }) => {
     return (
         <div className={`group flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
             <div
-                className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-5 py-3 text-[15px] leading-relaxed [overflow-wrap:anywhere] ${
-                    isUser
+                className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-5 py-3 text-[15px] leading-relaxed [overflow-wrap:anywhere] ${isUser
                         ? 'text-white rounded-tr-sm shadow-md shadow-indigo-500/10'
                         : 'bg-white/80 dark:bg-gray-800/80 border border-slate-100 dark:border-gray-700 text-slate-700 dark:text-gray-300 rounded-tl-sm shadow-sm'
-                }`}
+                    }`}
                 style={{ backgroundColor: isUser ? BRAND_COLOR : undefined }}
             >
                 <ReactMarkdown
@@ -257,9 +256,8 @@ const ChatMessageItem = React.memo(({ m, i, isCopied, onCopy }) => {
             {!isUser && (
                 <button
                     onClick={() => onCopy(m.text, i)}
-                    className={`mt-1.5 ml-1 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 transition-all ${
-                        isCopied ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                    }`}
+                    className={`mt-1.5 ml-1 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 transition-all ${isCopied ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        }`}
                 >
                     {isCopied ? (
                         <>
@@ -460,7 +458,7 @@ export default function ZenChat({ fallbackName = 'Creator' }) {
             await navigator.clipboard.writeText(text);
             setCopiedIndex(index);
             setTimeout(() => setCopiedIndex(prev => (prev === index ? null : prev)), 2000);
-        } catch {}
+        } catch { }
     }, []);
 
     return (
